@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<title>Mini Sudoku Coach 2</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f3f2ef; --card:#fff; --ink:#191919; --muted:#666; --line:#8c8c8c; --heavy:#4d4d4d;
+  --soft:#f6f6f6; --blue:#0a66c2; --green:#057642; --red:#b24020; --gold:#915907;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif}
+body{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.app{max-width:650px;margin:0 auto}
+header{background:#fff;border-bottom:1px solid #ddd;padding:14px 16px 11px;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:6px;background:#111;color:#fff;display:grid;place-items:center;font-weight:800}
+h1{font-size:23px;margin:0;letter-spacing:-.02em}
+.tag{font-size:12px;color:var(--muted);margin-top:2px}
+main{padding:12px}
+.card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;margin-bottom:12px}
+.toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge{background:#eef3f8;border-radius:999px;padding:6px 9px;font-size:12px;font-weight:700}
+.badge.level{background:#f5f0e6}
+.timer{font-variant-numeric:tabular-nums;font-size:26px;font-weight:750;letter-spacing:.02em}
+#grid{width:min(92vw,525px);aspect-ratio:1/1;margin:14px auto;display:grid;grid-template-columns:repeat(6,1fr);border:4px solid var(--heavy);background:#fff}
+.cell{display:flex;align-items:center;justify-content:center;font-size:clamp(27px,8.4vw,43px);font-weight:700;border-right:1px solid var(--line);border-bottom:1px solid var(--line);user-select:none;-webkit-user-select:none;touch-action:manipulation;position:relative}
+.cell:nth-child(6n){border-right:0}.cell:nth-child(n+31){border-bottom:0}.cell.c3{border-right:4px solid var(--heavy)}.cell.r2,.cell.r4{border-bottom:4px solid var(--heavy)}
+.cell.given{color:#969696;font-weight:650}
+.cell.selected{box-shadow:inset 0 0 0 4px #111;background:#f2f2f2}
+.cell.peer{background:#fafafa}
+.cell.same{background:#eef3f8}
+.cell.bad{background:#fde8e5;color:var(--red)}
+.cell.heat1::after,.cell.heat2::after,.cell.heat3::after{content:"";position:absolute;right:5px;bottom:5px;border-radius:50%;width:7px;height:7px;background:#999}
+.cell.heat2::after{width:9px;height:9px;background:#666}.cell.heat3::after{width:11px;height:11px;background:#111}
+.keypad{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-top:8px}
+button,select{font:inherit}
+button{border:0;border-radius:10px;padding:13px 8px;font-weight:750;background:#e9e9e9;color:#111;touch-action:manipulation}
+button.primary{background:#111;color:white}button.blue{background:var(--blue);color:#fff}button.ghost{background:#f4f4f4}
+.actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:8px}
+.actions button{font-size:14px}
+.status{text-align:center;min-height:21px;color:var(--muted);font-size:14px;margin-top:8px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#e7e7e7;padding:4px;border-radius:11px;margin-bottom:12px}
+.tab{padding:9px 6px;font-size:13px;background:transparent}.tab.active{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.hidden{display:none!important}
+.statgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}
+.stat{background:#f6f6f6;border-radius:10px;padding:11px}.stat .v{font-size:24px;font-weight:800}.stat .k{font-size:12px;color:#777;margin-top:2px}
+.sectiontitle{font-size:18px;font-weight:800;margin:16px 0 7px}
+.coach{line-height:1.45;background:#f7f8fa;border-left:4px solid #111;padding:10px 12px;border-radius:8px}
+ol{padding-left:23px;line-height:1.55}
+select{border:1px solid #bbb;border-radius:9px;background:#fff;padding:8px 9px;max-width:230px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.mini{font-size:12px;color:#777}
+canvas{width:100%;height:180px;background:#fff;border-radius:8px}
+.record{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eee;font-variant-numeric:tabular-nums}
+.record:last-child{border-bottom:0}
+.importBox{display:flex;gap:8px;flex-wrap:wrap}.importBox button{flex:1}
+footer{text-align:center;color:#888;font-size:11px;padding:2px 0 16px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand"><div class="logo">6×6</div><div><h1>Mini Sudoku Coach</h1><div class="tag">Versie 2 • trainen op snelheid én patroonherkenning</div></div></div>
+</header>
+<main>
+  <div class="tabs">
+    <button class="tab active" data-tab="play">Spelen</button>
+    <button class="tab" data-tab="analysis">Analyse</button>
+    <button class="tab" data-tab="progress">Voortgang</button>
+  </div>
+
+  <section id="play">
+    <div class="card">
+      <div class="toolbar">
+        <div>
+          <div class="mini">Puzzel</div>
+          <select id="puzzleSelect"></select>
+        </div>
+        <div class="timer" id="timer">00:00.0</div>
+      </div>
+      <div class="badges" style="margin-top:9px">
+        <span class="badge" id="dailyBadge">Dagpuzzel</span>
+        <span class="badge level" id="levelBadge">—</span>
+        <span class="badge" id="bestBadge">PR —</span>
+      </div>
+      <div id="grid"></div>
+      <div class="keypad" id="keypad"></div>
+      <div class="actions">
+        <button class="ghost" id="eraseBtn">Wis</button>
+        <button class="ghost" id="restartBtn">Opnieuw</button>
+        <button class="primary" id="checkBtn">Controleer</button>
+      </div>
+      <div class="status" id="status">Tik een leeg vakje aan om te beginnen.</div>
+    </div>
+  </section>
+
+  <section id="analysis" class="hidden">
+    <div class="card">
+      <div class="row"><div class="sectiontitle" style="margin:0">Laatste analyse</div><span class="badge" id="analysisPuzzle">—</span></div>
+      <div class="statgrid">
+        <div class="stat"><div class="v" id="aTime">—</div><div class="k">eindtijd</div></div>
+        <div class="stat"><div class="v" id="aErrors">—</div><div class="k">foute invoeren</div></div>
+        <div class="stat"><div class="v" id="aFirst">—</div><div class="k">eerste zet</div></div>
+        <div class="stat"><div class="v" id="aPause">—</div><div class="k">langste denkpauze</div></div>
+        <div class="stat"><div class="v" id="aEfficiency">—</div><div class="k">route-efficiëntie</div></div>
+        <div class="stat"><div class="v" id="aAvg">—</div><div class="k">gem. per correct vakje</div></div>
+      </div>
+      <div class="coach" id="coachText">Los eerst een puzzel op.</div>
+      <div class="sectiontitle">Waar zat je tijd?</div>
+      <p id="pauseText" class="mini">Na afloop zie je hier je langste pauzes. In het rooster tonen stippen de vakjes waarvoor je relatief lang nadacht.</p>
+      <div class="sectiontitle">Snelle logische route</div>
+      <ol id="route"></ol>
+    </div>
+  </section>
+
+  <section id="progress" class="hidden">
+    <div class="card">
+      <div class="sectiontitle" style="margin-top:0">Jouw voortgang</div>
+      <div class="statgrid">
+        <div class="stat"><div class="v" id="pBest">—</div><div class="k">persoonlijk record</div></div>
+        <div class="stat"><div class="v" id="pAvg10">—</div><div class="k">gemiddelde laatste 10</div></div>
+        <div class="stat"><div class="v" id="pSolved">0</div><div class="k">opgelost</div></div>
+        <div class="stat"><div class="v" id="pUnder60">0</div><div class="k">onder 1 minuut</div></div>
+      </div>
+      <div class="sectiontitle">Laatste 20 tijden</div>
+      <canvas id="chart" width="600" height="220"></canvas>
+      <div class="sectiontitle">Recente rondes</div>
+      <div id="records"></div>
+      <div class="sectiontitle">Back-up</div>
+      <div class="importBox">
+        <button id="exportBtn">Exporteer resultaten</button>
+        <button id="importBtn">Importeer resultaten</button>
+        <input id="importFile" type="file" accept="application/json" class="hidden">
+      </div>
+      <p class="mini">Resultaten worden alleen lokaal in Safari opgeslagen. Met export kun je zelf een back-up bewaren.</p>
+    </div>
+  </section>
+</main>
+<footer>Mini Sudoku Coach 2 • lokaal, zonder account</footer>
+</div>
+
+<script>
+const PUZZLES = [{"id": "365", "name": "#365 Solid Bar", "level": "Normaal", "givens": [[4, 6, 1, 3, 0, 2], [3, 5, 2, 0, 0, 0], [6, 1, 0, 0, 0, 4], [5, 0, 0, 0, 3, 6], [0, 0, 0, 2, 4, 5], [2, 0, 5, 6, 1, 3]], "solution": [[4, 6, 1, 3, 5, 2], [3, 5, 2, 4, 6, 1], [6, 1, 3, 5, 2, 4], [5, 2, 4, 1, 3, 6], [1, 3, 6, 2, 4, 5], [2, 4, 5, 6, 1, 3]]}, {"id": "v2-01", "name": "Training 1", "level": "Snel", "givens": [[4, 2, 0, 3, 0, 0], [3, 0, 1, 0, 0, 5], [0, 1, 4, 0, 0, 3], [0, 5, 3, 6, 1, 0], [1, 0, 2, 5, 3, 0], [0, 3, 6, 0, 4, 2]], "solution": [[4, 2, 5, 3, 6, 1], [3, 6, 1, 4, 2, 5], [6, 1, 4, 2, 5, 3], [2, 5, 3, 6, 1, 4], [1, 4, 2, 5, 3, 6], [5, 3, 6, 1, 4, 2]]}, {"id": "v2-02", "name": "Training 2", "level": "Normaal", "givens": [[0, 2, 6, 0, 4, 3], [5, 0, 3, 1, 0, 6], [0, 0, 4, 0, 1, 2], [3, 0, 0, 0, 5, 0], [2, 6, 5, 0, 0, 1], [0, 0, 0, 0, 6, 0]], "solution": [[1, 2, 6, 5, 4, 3], [5, 4, 3, 1, 2, 6], [6, 5, 4, 3, 1, 2], [3, 1, 2, 6, 5, 4], [2, 6, 5, 4, 3, 1], [4, 3, 1, 2, 6, 5]]}, {"id": "v2-03", "name": "Training 3", "level": "Pittig", "givens": [[0, 0, 0, 2, 6, 5], [0, 5, 0, 0, 1, 4], [4, 0, 2, 5, 0, 1], [0, 0, 0, 4, 0, 6], [0, 0, 0, 1, 4, 2], [1, 0, 0, 0, 0, 0]], "solution": [[3, 4, 1, 2, 6, 5], [2, 5, 6, 3, 1, 4], [4, 6, 2, 5, 3, 1], [5, 1, 3, 4, 2, 6], [6, 3, 5, 1, 4, 2], [1, 2, 4, 6, 5, 3]]}, {"id": "v2-04", "name": "Training 4", "level": "Snel", "givens": [[0, 0, 0, 5, 0, 0], [3, 5, 0, 1, 2, 6], [6, 2, 0, 3, 4, 1], [0, 3, 1, 0, 6, 5], [0, 4, 0, 6, 0, 0], [0, 0, 3, 4, 1, 2]], "solution": [[2, 1, 6, 5, 3, 4], [3, 5, 4, 1, 2, 6], [6, 2, 5, 3, 4, 1], [4, 3, 1, 2, 6, 5], [1, 4, 2, 6, 5, 3], [5, 6, 3, 4, 1, 2]]}, {"id": "v2-05", "name": "Training 5", "level": "Normaal", "givens": [[4, 2, 3, 0, 0, 5], [6, 1, 0, 4, 0, 0], [0, 0, 0, 5, 0, 2], [0, 6, 0, 0, 4, 0], [0, 5, 4, 0, 0, 6], [1, 0, 6, 2, 5, 0]], "solution": [[4, 2, 3, 6, 1, 5], [6, 1, 5, 4, 2, 3], [3, 4, 1, 5, 6, 2], [5, 6, 2, 3, 4, 1], [2, 5, 4, 1, 3, 6], [1, 3, 6, 2, 5, 4]]}, {"id": "v2-06", "name": "Training 6", "level": "Pittig", "givens": [[0, 0, 0, 0, 0, 0], [5, 0, 1, 0, 3, 0], [6, 2, 5, 3, 0, 0], [0, 0, 0, 6, 2, 5], [1, 0, 0, 0, 4, 6], [2, 4, 0, 0, 0, 3]], "solution": [[4, 3, 2, 5, 6, 1], [5, 6, 1, 4, 3, 2], [6, 2, 5, 3, 1, 4], [3, 1, 4, 6, 2, 5], [1, 5, 3, 2, 4, 6], [2, 4, 6, 1, 5, 3]]}, {"id": "v2-07", "name": "Training 7", "level": "Snel", "givens": [[0, 4, 1, 2, 6, 0], [0, 2, 6, 0, 0, 3], [0, 0, 0, 3, 0, 6], [6, 3, 0, 5, 2, 0], [2, 6, 3, 0, 5, 4], [4, 0, 0, 6, 0, 2]], "solution": [[3, 4, 1, 2, 6, 5], [5, 2, 6, 4, 1, 3], [1, 5, 2, 3, 4, 6], [6, 3, 4, 5, 2, 1], [2, 6, 3, 1, 5, 4], [4, 1, 5, 6, 3, 2]]}, {"id": "v2-08", "name": "Training 8", "level": "Normaal", "givens": [[0, 0, 5, 0, 0, 0], [6, 0, 1, 3, 5, 2], [0, 5, 3, 0, 0, 0], [2, 1, 0, 0, 0, 0], [5, 6, 2, 0, 4, 0], [1, 0, 4, 5, 0, 6]], "solution": [[3, 2, 5, 6, 1, 4], [6, 4, 1, 3, 5, 2], [4, 5, 3, 2, 6, 1], [2, 1, 6, 4, 3, 5], [5, 6, 2, 1, 4, 3], [1, 3, 4, 5, 2, 6]]}, {"id": "v2-09", "name": "Training 9", "level": "Pittig", "givens": [[0, 0, 2, 1, 3, 6], [0, 0, 1, 2, 4, 0], [0, 0, 0, 0, 6, 0], [0, 1, 4, 0, 5, 0], [2, 0, 0, 0, 1, 0], [1, 4, 0, 6, 0, 0]], "solution": [[4, 5, 2, 1, 3, 6], [3, 6, 1, 2, 4, 5], [5, 2, 3, 4, 6, 1], [6, 1, 4, 3, 5, 2], [2, 3, 6, 5, 1, 4], [1, 4, 5, 6, 2, 3]]}, {"id": "v2-10", "name": "Training 10", "level": "Snel", "givens": [[1, 2, 0, 3, 4, 0], [0, 3, 5, 0, 0, 0], [2, 6, 0, 5, 3, 1], [3, 0, 0, 0, 2, 4], [6, 4, 3, 1, 0, 0], [0, 0, 2, 4, 0, 3]], "solution": [[1, 2, 6, 3, 4, 5], [4, 3, 5, 2, 1, 6], [2, 6, 4, 5, 3, 1], [3, 5, 1, 6, 2, 4], [6, 4, 3, 1, 5, 2], [5, 1, 2, 4, 6, 3]]}, {"id": "v2-11", "name": "Training 11", "level": "Normaal", "givens": [[0, 0, 2, 4, 1, 0], [1, 0, 6, 0, 0, 0], [0, 6, 0, 2, 0, 0], [4, 2, 1, 0, 3, 0], [0, 5, 4, 0, 6, 3], [0, 1, 0, 0, 2, 4]], "solution": [[5, 3, 2, 4, 1, 6], [1, 4, 6, 3, 5, 2], [3, 6, 5, 2, 4, 1], [4, 2, 1, 6, 3, 5], [2, 5, 4, 1, 6, 3], [6, 1, 3, 5, 2, 4]]}, {"id": "v2-12", "name": "Training 12", "level": "Pittig", "givens": [[2, 0, 1, 4, 0, 0], [4, 5, 0, 2, 6, 1], [3, 2, 0, 0, 0, 5], [1, 0, 0, 3, 0, 0], [0, 0, 2, 0, 1, 0], [6, 0, 0, 0, 0, 0]], "solution": [[2, 6, 1, 4, 5, 3], [4, 5, 3, 2, 6, 1], [3, 2, 6, 1, 4, 5], [1, 4, 5, 3, 2, 6], [5, 3, 2, 6, 1, 4], [6, 1, 4, 5, 3, 2]]}, {"id": "v2-13", "name": "Training 13", "level": "Snel", "givens": [[0, 6, 0, 0, 0, 0], [2, 1, 4, 0, 0, 5], [1, 0, 3, 0, 5, 2], [6, 5, 2, 0, 0, 0], [4, 0, 0, 5, 2, 1], [5, 0, 1, 4, 3, 6]], "solution": [[3, 6, 5, 2, 1, 4], [2, 1, 4, 3, 6, 5], [1, 4, 3, 6, 5, 2], [6, 5, 2, 1, 4, 3], [4, 3, 6, 5, 2, 1], [5, 2, 1, 4, 3, 6]]}, {"id": "v2-14", "name": "Training 14", "level": "Normaal", "givens": [[0, 0, 0, 0, 3, 2], [0, 0, 2, 6, 1, 4], [0, 1, 0, 3, 4, 5], [0, 0, 0, 0, 0, 6], [0, 0, 1, 4, 6, 0], [6, 0, 3, 0, 5, 1]], "solution": [[1, 6, 4, 5, 3, 2], [3, 5, 2, 6, 1, 4], [2, 1, 6, 3, 4, 5], [4, 3, 5, 1, 2, 6], [5, 2, 1, 4, 6, 3], [6, 4, 3, 2, 5, 1]]}, {"id": "v2-15", "name": "Training 15", "level": "Pittig", "givens": [[3, 0, 0, 6, 0, 1], [0, 0, 4, 0, 0, 0], [0, 2, 1, 0, 0, 6], [0, 4, 3, 2, 1, 5], [2, 0, 0, 3, 5, 0], [0, 3, 0, 0, 0, 0]], "solution": [[3, 5, 2, 6, 4, 1], [1, 6, 4, 5, 2, 3], [5, 2, 1, 4, 3, 6], [6, 4, 3, 2, 1, 5], [2, 1, 6, 3, 5, 4], [4, 3, 5, 1, 6, 2]]}, {"id": "v2-16", "name": "Training 16", "level": "Snel", "givens": [[6, 1, 4, 2, 0, 0], [5, 2, 3, 0, 6, 4], [0, 3, 5, 4, 0, 0], [0, 0, 6, 0, 1, 5], [4, 0, 1, 0, 0, 2], [0, 0, 0, 5, 4, 1]], "solution": [[6, 1, 4, 2, 5, 3], [5, 2, 3, 1, 6, 4], [1, 3, 5, 4, 2, 6], [2, 4, 6, 3, 1, 5], [4, 5, 1, 6, 3, 2], [3, 6, 2, 5, 4, 1]]}, {"id": "v2-17", "name": "Training 17", "level": "Normaal", "givens": [[6, 0, 0, 1, 0, 2], [0, 1, 2, 0, 6, 3], [1, 0, 6, 0, 0, 0], [0, 2, 5, 0, 0, 0], [2, 0, 1, 0, 3, 4], [3, 0, 4, 6, 0, 0]], "solution": [[6, 4, 3, 1, 5, 2], [5, 1, 2, 4, 6, 3], [1, 3, 6, 2, 4, 5], [4, 2, 5, 3, 1, 6], [2, 6, 1, 5, 3, 4], [3, 5, 4, 6, 2, 1]]}, {"id": "v2-18", "name": "Training 18", "level": "Pittig", "givens": [[0, 0, 4, 0, 0, 0], [6, 2, 0, 0, 5, 0], [0, 4, 6, 1, 0, 0], [0, 0, 0, 4, 3, 6], [4, 0, 2, 5, 1, 0], [0, 5, 0, 0, 4, 0]], "solution": [[5, 3, 4, 2, 6, 1], [6, 2, 1, 3, 5, 4], [3, 4, 6, 1, 2, 5], [2, 1, 5, 4, 3, 6], [4, 6, 2, 5, 1, 3], [1, 5, 3, 6, 4, 2]]}, {"id": "v2-19", "name": "Training 19", "level": "Snel", "givens": [[4, 0, 6, 0, 0, 1], [0, 5, 3, 0, 0, 4], [0, 4, 2, 0, 5, 6], [6, 1, 0, 4, 2, 0], [2, 0, 1, 3, 4, 0], [0, 3, 0, 6, 0, 2]], "solution": [[4, 2, 6, 5, 3, 1], [1, 5, 3, 2, 6, 4], [3, 4, 2, 1, 5, 6], [6, 1, 5, 4, 2, 3], [2, 6, 1, 3, 4, 5], [5, 3, 4, 6, 1, 2]]}, {"id": "v2-20", "name": "Training 20", "level": "Normaal", "givens": [[0, 6, 4, 0, 2, 3], [1, 2, 0, 5, 0, 0], [0, 4, 1, 2, 0, 0], [2, 3, 0, 6, 4, 0], [0, 0, 0, 0, 0, 0], [4, 1, 0, 3, 0, 6]], "solution": [[5, 6, 4, 1, 2, 3], [1, 2, 3, 5, 6, 4], [6, 4, 1, 2, 3, 5], [2, 3, 5, 6, 4, 1], [3, 5, 6, 4, 1, 2], [4, 1, 2, 3, 5, 6]]}, {"id": "v2-21", "name": "Training 21", "level": "Pittig", "givens": [[0, 0, 3, 0, 0, 6], [0, 4, 0, 5, 0, 0], [3, 6, 0, 0, 5, 0], [1, 2, 0, 0, 0, 3], [4, 1, 2, 3, 0, 5], [0, 0, 0, 1, 0, 0]], "solution": [[2, 5, 3, 4, 1, 6], [6, 4, 1, 5, 3, 2], [3, 6, 4, 2, 5, 1], [1, 2, 5, 6, 4, 3], [4, 1, 2, 3, 6, 5], [5, 3, 6, 1, 2, 4]]}, {"id": "v2-22", "name": "Training 22", "level": "Snel", "givens": [[0, 0, 0, 0, 2, 4], [0, 2, 5, 0, 3, 0], [5, 0, 3, 0, 0, 1], [0, 4, 0, 3, 6, 5], [3, 1, 4, 0, 5, 2], [2, 0, 6, 4, 0, 3]], "solution": [[6, 3, 1, 5, 2, 4], [4, 2, 5, 1, 3, 6], [5, 6, 3, 2, 4, 1], [1, 4, 2, 3, 6, 5], [3, 1, 4, 6, 5, 2], [2, 5, 6, 4, 1, 3]]}, {"id": "v2-23", "name": "Training 23", "level": "Normaal", "givens": [[2, 0, 0, 0, 3, 0], [0, 6, 0, 4, 2, 0], [5, 0, 1, 6, 4, 2], [0, 0, 0, 1, 5, 0], [0, 5, 0, 0, 0, 4], [6, 0, 3, 2, 0, 5]], "solution": [[2, 1, 4, 5, 3, 6], [3, 6, 5, 4, 2, 1], [5, 3, 1, 6, 4, 2], [4, 2, 6, 1, 5, 3], [1, 5, 2, 3, 6, 4], [6, 4, 3, 2, 1, 5]]}, {"id": "v2-24", "name": "Training 24", "level": "Pittig", "givens": [[0, 0, 6, 0, 0, 0], [0, 4, 3, 1, 6, 2], [3, 0, 0, 6, 2, 5], [0, 0, 0, 0, 0, 1], [2, 0, 5, 4, 1, 0], [0, 6, 0, 0, 0, 0]], "solution": [[1, 2, 6, 5, 3, 4], [5, 4, 3, 1, 6, 2], [3, 1, 4, 6, 2, 5], [6, 5, 2, 3, 4, 1], [2, 3, 5, 4, 1, 6], [4, 6, 1, 2, 5, 3]]}, {"id": "v2-25", "name": "Training 25", "level": "Snel", "givens": [[0, 0, 1, 0, 0, 3], [2, 0, 3, 5, 6, 1], [0, 0, 6, 3, 5, 2], [0, 3, 0, 1, 4, 6], [0, 0, 4, 0, 0, 5], [1, 2, 5, 0, 0, 4]], "solution": [[6, 5, 1, 4, 2, 3], [2, 4, 3, 5, 6, 1], [4, 1, 6, 3, 5, 2], [5, 3, 2, 1, 4, 6], [3, 6, 4, 2, 1, 5], [1, 2, 5, 6, 3, 4]]}, {"id": "v2-26", "name": "Training 26", "level": "Normaal", "givens": [[1, 0, 0, 0, 0, 0], [2, 6, 5, 1, 0, 0], [5, 0, 0, 0, 1, 0], [3, 1, 6, 0, 0, 0], [0, 0, 1, 0, 3, 2], [6, 3, 2, 4, 5, 0]], "solution": [[1, 4, 3, 2, 6, 5], [2, 6, 5, 1, 4, 3], [5, 2, 4, 3, 1, 6], [3, 1, 6, 5, 2, 4], [4, 5, 1, 6, 3, 2], [6, 3, 2, 4, 5, 1]]}, {"id": "v2-27", "name": "Training 27", "level": "Pittig", "givens": [[0, 0, 5, 4, 0, 1], [3, 4, 0, 0, 0, 5], [4, 0, 3, 1, 0, 6], [0, 0, 6, 0, 4, 0], [5, 0, 0, 3, 1, 0], [0, 0, 2, 0, 0, 0]], "solution": [[6, 2, 5, 4, 3, 1], [3, 4, 1, 2, 6, 5], [4, 5, 3, 1, 2, 6], [2, 1, 6, 5, 4, 3], [5, 6, 4, 3, 1, 2], [1, 3, 2, 6, 5, 4]]}, {"id": "v2-28", "name": "Training 28", "level": "Snel", "givens": [[0, 0, 1, 4, 3, 2], [4, 3, 0, 5, 6, 1], [0, 0, 5, 0, 1, 4], [0, 0, 0, 3, 0, 5], [1, 0, 3, 2, 0, 6], [0, 0, 6, 1, 4, 0]], "solution": [[5, 6, 1, 4, 3, 2], [4, 3, 2, 5, 6, 1], [3, 2, 5, 6, 1, 4], [6, 1, 4, 3, 2, 5], [1, 4, 3, 2, 5, 6], [2, 5, 6, 1, 4, 3]]}, {"id": "v2-29", "name": "Training 29", "level": "Normaal", "givens": [[0, 6, 0, 2, 4, 3], [0, 2, 4, 0, 0, 5], [0, 0, 6, 0, 0, 0], [1, 0, 2, 3, 6, 4], [2, 1, 0, 4, 0, 0], [6, 0, 0, 0, 3, 0]], "solution": [[5, 6, 1, 2, 4, 3], [3, 2, 4, 6, 1, 5], [4, 3, 6, 5, 2, 1], [1, 5, 2, 3, 6, 4], [2, 1, 3, 4, 5, 6], [6, 4, 5, 1, 3, 2]]}, {"id": "v2-30", "name": "Training 30", "level": "Pittig", "givens": [[5, 0, 1, 0, 2, 0], [0, 0, 0, 4, 0, 0], [0, 0, 6, 3, 0, 0], [0, 0, 4, 0, 6, 1], [4, 2, 5, 0, 3, 6], [0, 0, 3, 0, 5, 0]], "solution": [[5, 4, 1, 6, 2, 3], [3, 6, 2, 4, 1, 5], [1, 5, 6, 3, 4, 2], [2, 3, 4, 5, 6, 1], [4, 2, 5, 1, 3, 6], [6, 1, 3, 2, 5, 4]]}, {"id": "v2-31", "name": "Training 31", "level": "Snel", "givens": [[4, 3, 0, 2, 0, 1], [1, 0, 6, 3, 5, 4], [5, 1, 0, 4, 0, 0], [0, 0, 2, 1, 3, 0], [3, 0, 0, 0, 4, 2], [2, 0, 0, 6, 0, 3]], "solution": [[4, 3, 5, 2, 6, 1], [1, 2, 6, 3, 5, 4], [5, 1, 3, 4, 2, 6], [6, 4, 2, 1, 3, 5], [3, 6, 1, 5, 4, 2], [2, 5, 4, 6, 1, 3]]}, {"id": "v2-32", "name": "Training 32", "level": "Normaal", "givens": [[3, 6, 5, 0, 0, 4], [0, 0, 4, 0, 0, 0], [5, 0, 1, 4, 2, 6], [0, 2, 6, 0, 0, 1], [0, 0, 2, 6, 0, 0], [0, 4, 3, 0, 0, 2]], "solution": [[3, 6, 5, 2, 1, 4], [2, 1, 4, 3, 6, 5], [5, 3, 1, 4, 2, 6], [4, 2, 6, 5, 3, 1], [1, 5, 2, 6, 4, 3], [6, 4, 3, 1, 5, 2]]}, {"id": "v2-33", "name": "Training 33", "level": "Pittig", "givens": [[0, 1, 2, 0, 0, 0], [5, 4, 0, 0, 0, 2], [6, 3, 4, 0, 5, 0], [0, 0, 1, 0, 3, 4], [4, 0, 0, 0, 6, 5], [1, 0, 0, 0, 0, 0]], "solution": [[3, 1, 2, 5, 4, 6], [5, 4, 6, 3, 1, 2], [6, 3, 4, 2, 5, 1], [2, 5, 1, 6, 3, 4], [4, 2, 3, 1, 6, 5], [1, 6, 5, 4, 2, 3]]}, {"id": "v2-34", "name": "Training 34", "level": "Snel", "givens": [[0, 5, 2, 1, 6, 0], [1, 6, 3, 4, 5, 2], [0, 2, 1, 0, 0, 4], [6, 3, 0, 0, 0, 0], [0, 4, 5, 0, 0, 0], [2, 1, 6, 3, 0, 0]], "solution": [[4, 5, 2, 1, 6, 3], [1, 6, 3, 4, 5, 2], [5, 2, 1, 6, 3, 4], [6, 3, 4, 5, 2, 1], [3, 4, 5, 2, 1, 6], [2, 1, 6, 3, 4, 5]]}, {"id": "v2-35", "name": "Training 35", "level": "Normaal", "givens": [[5, 4, 0, 0, 0, 6], [1, 0, 3, 2, 0, 4], [3, 0, 6, 4, 0, 0], [0, 1, 0, 6, 0, 5], [0, 2, 0, 1, 0, 0], [4, 3, 0, 5, 0, 0]], "solution": [[5, 4, 2, 3, 1, 6], [1, 6, 3, 2, 5, 4], [3, 5, 6, 4, 2, 1], [2, 1, 4, 6, 3, 5], [6, 2, 5, 1, 4, 3], [4, 3, 1, 5, 6, 2]]}, {"id": "v2-36", "name": "Training 36", "level": "Pittig", "givens": [[0, 0, 0, 0, 0, 4], [4, 0, 0, 1, 6, 3], [0, 0, 3, 6, 0, 1], [0, 6, 4, 0, 0, 5], [0, 0, 1, 0, 0, 0], [6, 4, 5, 0, 1, 0]], "solution": [[3, 1, 6, 5, 2, 4], [4, 5, 2, 1, 6, 3], [5, 2, 3, 6, 4, 1], [1, 6, 4, 2, 3, 5], [2, 3, 1, 4, 5, 6], [6, 4, 5, 3, 1, 2]]}];
+
+const $=s=>document.querySelector(s);
+let puzzle=null,board=null,selected=null,startedAt=null,timerHandle=null,finished=false;
+let mistakes=0,moves=0,eventLog=[],lastInputAt=null,lastAnalysis=null;
+
+function allResults(){ return JSON.parse(localStorage.getItem("msc2_results")||"[]"); }
+function saveAll(arr){ localStorage.setItem("msc2_results",JSON.stringify(arr.slice(-500))); }
+
+function fmt(ms, tenths=false){
+  if(ms==null) return "—";
+  const t=Math.max(0,ms)/1000,m=Math.floor(t/60),s=Math.floor(t%60),d=Math.floor((t%1)*10);
+  return tenths?`${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}.${d}`:`${m}:${String(s).padStart(2,"0")}`;
+}
+function dayIndex(){
+  const now=new Date(), start=new Date(now.getFullYear(),0,0);
+  return Math.floor((now-start)/86400000);
+}
+function dailyPuzzle(){ return PUZZLES[1 + (dayIndex()% (PUZZLES.length-1))]; }
+
+function initSelect(){
+  const sel=$("#puzzleSelect");
+  sel.innerHTML="";
+  const daily=dailyPuzzle();
+  const d=document.createElement("option"); d.value=daily.id; d.textContent="Vandaag • "+daily.name; sel.appendChild(d);
+  const s=document.createElement("option"); s.value="365"; s.textContent="#365 Solid Bar"; sel.appendChild(s);
+  PUZZLES.slice(1).forEach(p=>{
+    if(p.id===daily.id) return;
+    const o=document.createElement("option"); o.value=p.id; o.textContent=`${p.name} • ${p.level}`; sel.appendChild(o);
+  });
+  sel.onchange=()=>loadPuzzle(sel.value);
+}
+
+function startTimer(){
+  if(startedAt||finished) return;
+  startedAt=performance.now();
+  lastInputAt=startedAt;
+  timerHandle=setInterval(()=>$("#timer").textContent=fmt(performance.now()-startedAt,true),100);
+}
+
+function loadPuzzle(id){
+  puzzle=PUZZLES.find(p=>p.id===id)||dailyPuzzle();
+  board=puzzle.givens.map(r=>r.slice());selected=null;startedAt=null;lastInputAt=null;finished=false;
+  mistakes=0;moves=0;eventLog=[];
+  if(timerHandle)clearInterval(timerHandle);
+  $("#timer").textContent="00:00.0";
+  $("#status").textContent="Tik een leeg vakje aan om te beginnen.";
+  $("#levelBadge").textContent=puzzle.level;
+  $("#dailyBadge").textContent=puzzle.id===dailyPuzzle().id?"Dagpuzzel":"Training";
+  render();
+  updateBestBadge();
+}
+
+function updateBestBadge(){
+  const r=allResults().filter(x=>x.puzzleId===puzzle.id);
+  $("#bestBadge").textContent=r.length?"PR "+fmt(Math.min(...r.map(x=>x.elapsed))):"PR —";
+}
+
+function render(heat=false){
+  const grid=$("#grid");grid.innerHTML="";
+  let pauseByCell={};
+  if(heat && lastAnalysis){
+    lastAnalysis.correctEvents.forEach(e=>pauseByCell[`${e.r}-${e.c}`]=e.pause);
+    const vals=Object.values(pauseByCell).sort((a,b)=>a-b);
+    const q1=vals[Math.floor(vals.length*.55)]||0,q2=vals[Math.floor(vals.length*.78)]||0,q3=vals[Math.floor(vals.length*.9)]||0;
+    pauseByCell._q=[q1,q2,q3];
+  }
+  for(let r=0;r<6;r++)for(let c=0;c<6;c++){
+    const d=document.createElement("div");d.className="cell";
+    if(c===2)d.classList.add("c3");if(r===1||r===3)d.classList.add("r2");
+    if(puzzle.givens[r][c])d.classList.add("given");
+    if(selected&&selected.r===r&&selected.c===c)d.classList.add("selected");
+    if(selected&&(selected.r===r||selected.c===c))d.classList.add("peer");
+    if(selected&&board[selected.r][selected.c]&&board[r][c]===board[selected.r][selected.c])d.classList.add("same");
+    if(heat && pauseByCell[`${r}-${c}`]!=null){
+      const p=pauseByCell[`${r}-${c}`],[q1,q2,q3]=pauseByCell._q;
+      if(p>=q3)d.classList.add("heat3");else if(p>=q2)d.classList.add("heat2");else if(p>=q1)d.classList.add("heat1");
+    }
+    d.textContent=board[r][c]||"";
+    d.onclick=()=>{ if(finished||puzzle.givens[r][c])return; selected={r,c};startTimer();render(heat); };
+    grid.appendChild(d);
+  }
+}
+
+function input(n){
+  if(!selected||finished)return;
+  startTimer();
+  const now=performance.now(),{r,c}=selected,prev=board[r][c];
+  board[r][c]=n;moves++;
+  const ok=n===puzzle.solution[r][c];
+  if(!ok)mistakes++;
+  eventLog.push({t:now-startedAt,pause:now-lastInputAt,r,c,n,ok,overwrite:prev!==0});
+  lastInputAt=now;
+  render();
+  if(board.flat().every(Boolean)) checkFinish();
+}
+function erase(){
+  if(!selected||finished)return;
+  const {r,c}=selected;if(puzzle.givens[r][c])return;
+  board[r][c]=0;render();
+}
+function restart(){loadPuzzle(puzzle.id)}
+
+function checkFinish(){
+  if(finished)return;
+  startTimer();
+  if(board.flat().some(v=>!v)){ $("#status").textContent="Er zijn nog lege vakjes.";return; }
+  let wrong=0;
+  for(let r=0;r<6;r++)for(let c=0;c<6;c++) if(board[r][c]!==puzzle.solution[r][c])wrong++;
+  if(wrong){ $("#status").textContent=`Nog ${wrong} vakje${wrong===1?"":"s"} niet goed.`;return; }
+  finished=true;clearInterval(timerHandle);
+  const elapsed=performance.now()-startedAt;
+  $("#timer").textContent=fmt(elapsed,true);$("#status").textContent="Klaar — je analyse staat gereed.";
+  const a=buildAnalysis(elapsed);lastAnalysis=a;
+  const results=allResults();results.push(a);saveAll(results);
+  updateBestBadge();fillAnalysis(a);updateProgress();render(true);
+  setTab("analysis");
+}
+
+function buildAnalysis(elapsed){
+  const blanks=puzzle.givens.flat().filter(v=>!v).length;
+  const correctEvents=[];
+  const seen=new Set();
+  for(const e of eventLog){
+    const key=e.r+"-"+e.c;
+    if(e.ok && !seen.has(key)){ correctEvents.push(e);seen.add(key); }
+  }
+  const longest=[...correctEvents].sort((a,b)=>b.pause-a.pause)[0]||null;
+  const first=eventLog.length?eventLog[0].t:elapsed;
+  const overwrites=eventLog.filter(e=>e.overwrite).length;
+  const efficiency=Math.max(0,Math.round((blanks/Math.max(blanks,moves))*100));
+  return {
+    date:new Date().toISOString(), puzzleId:puzzle.id,puzzleName:puzzle.name,level:puzzle.level,
+    elapsed,mistakes,moves,firstMove:first,longestPause:longest?longest.pause:0,
+    longestCell:longest?`R${longest.r+1}C${longest.c+1}`:"—",overwrites,efficiency,
+    avgPerBlank:elapsed/blanks, correctEvents
+  };
+}
+
+function cand(b,r,c){
+  if(b[r][c])return[];
+  const used=new Set();
+  for(let i=0;i<6;i++){used.add(b[r][i]);used.add(b[i][c]);}
+  const br=Math.floor(r/2)*2,bc=Math.floor(c/3)*3;
+  for(let rr=br;rr<br+2;rr++)for(let cc=bc;cc<bc+3;cc++)used.add(b[rr][cc]);
+  return [1,2,3,4,5,6].filter(n=>!used.has(n));
+}
+function logicalRoute(){
+  const b=puzzle.givens.map(r=>r.slice()),steps=[];let guard=60;
+  while(b.flat().some(v=>!v)&&guard--){
+    let pick=null;
+    for(let r=0;r<6&&!pick;r++)for(let c=0;c<6;c++)if(!b[r][c]){
+      const cs=cand(b,r,c);if(cs.length===1){pick=[r,c,cs[0],"enige kandidaat"];break}
+    }
+    if(!pick){
+      // hidden singles rows, cols, blocks
+      for(let r=0;r<6&&!pick;r++)for(let n=1;n<=6&&!pick;n++){
+        if(b[r].includes(n))continue;
+        const pos=[];for(let c=0;c<6;c++)if(!b[r][c]&&cand(b,r,c).includes(n))pos.push(c);
+        if(pos.length===1)pick=[r,pos[0],n,`enige plek in rij ${r+1}`];
+      }
+    }
+    if(!pick){
+      for(let c=0;c<6&&!pick;c++)for(let n=1;n<=6&&!pick;n++){
+        if(b.some(row=>row[c]===n))continue;
+        const pos=[];for(let r=0;r<6;r++)if(!b[r][c]&&cand(b,r,c).includes(n))pos.push(r);
+        if(pos.length===1)pick=[pos[0],c,n,`enige plek in kolom ${c+1}`];
+      }
+    }
+    if(!pick){
+      for(let br=0;br<3&&!pick;br++)for(let bc=0;bc<2&&!pick;bc++)for(let n=1;n<=6&&!pick;n++){
+        const rs=br*2,cs=bc*3;let exists=false,pos=[];
+        for(let r=rs;r<rs+2;r++)for(let c=cs;c<cs+3;c++)if(b[r][c]===n)exists=true;
+        if(exists)continue;
+        for(let r=rs;r<rs+2;r++)for(let c=cs;c<cs+3;c++)if(!b[r][c]&&cand(b,r,c).includes(n))pos.push([r,c]);
+        if(pos.length===1)pick=[pos[0][0],pos[0][1],n,"enige plek in blok"];
+      }
+    }
+    if(!pick)break;
+    const [r,c,n,why]=pick;b[r][c]=n;steps.push(`R${r+1}C${c+1} = ${n} — ${why}`);
+  }
+  return steps;
+}
+
+function fillAnalysis(a){
+  $("#analysisPuzzle").textContent=a.puzzleName;
+  $("#aTime").textContent=fmt(a.elapsed);
+  $("#aErrors").textContent=a.mistakes;
+  $("#aFirst").textContent=(a.firstMove/1000).toFixed(1)+" s";
+  $("#aPause").textContent=(a.longestPause/1000).toFixed(1)+" s";
+  $("#aEfficiency").textContent=a.efficiency+"%";
+  $("#aAvg").textContent=(a.avgPerBlank/1000).toFixed(1)+" s";
+  let coach="";
+  if(a.mistakes===0 && a.elapsed<60000) coach="Foutloos onder de minuut. Je volgende winst zit vooral in het inkorten van je langste denkpauzes en zonder terugscannen doorwerken.";
+  else if(a.mistakes===0 && a.elapsed<75000) coach="Dit zit dicht tegen je doelgebied aan. Je bent foutloos; richt je nu op de eerste scan en de 2–3 langste pauzes.";
+  else if(a.mistakes===0) coach="De nauwkeurigheid is goed. Tijdwinst moet vooral uit patroonherkenning en een vaste scanvolgorde komen.";
+  else if(a.mistakes<=2) coach="Je snelheid is bruikbaar, maar correcties kosten tijd. Probeer alleen cijfers te zetten die je direct zeker weet en houd een vaste scanvolgorde aan.";
+  else coach="Maak foutloosheid eerst leidend. Minder correcties levert meestal meer tijdwinst op dan sneller tikken.";
+  if(a.firstMove>7000) coach+=" Je eerste zet duurde relatief lang; begin bij het blok, de rij of kolom met de meeste gegeven cijfers.";
+  if(a.longestPause>9000) coach+=` Je grootste rem zat vóór ${a.longestCell}; daar verloor je ${(a.longestPause/1000).toFixed(1)} seconden.`;
+  $("#coachText").textContent=coach;
+  const top=[...a.correctEvents].sort((x,y)=>y.pause-x.pause).slice(0,3);
+  $("#pauseText").textContent=top.length ? "Langste pauzes: "+top.map(e=>`R${e.r+1}C${e.c+1} ${(e.pause/1000).toFixed(1)} s`).join(" • ") : "Geen invoergegevens.";
+  const route=logicalRoute();$("#route").innerHTML="";
+  route.slice(0,18).forEach(s=>{const li=document.createElement("li");li.textContent=s;$("#route").appendChild(li)});
+}
+
+function updateProgress(){
+  const arr=allResults();
+  if(!arr.length){return}
+  const times=arr.map(x=>x.elapsed),last10=arr.slice(-10);
+  $("#pBest").textContent=fmt(Math.min(...times));
+  $("#pAvg10").textContent=fmt(last10.reduce((s,x)=>s+x.elapsed,0)/last10.length);
+  $("#pSolved").textContent=arr.length;
+  $("#pUnder60").textContent=arr.filter(x=>x.elapsed<60000).length;
+  const rec=$("#records");rec.innerHTML="";
+  arr.slice(-8).reverse().forEach(x=>{
+    const d=document.createElement("div");d.className="record";
+    const date=new Date(x.date).toLocaleDateString("nl-NL",{day:"2-digit",month:"2-digit"});
+    d.innerHTML=`<span>${date} · ${x.puzzleName}</span><strong>${fmt(x.elapsed)}</strong>`;
+    rec.appendChild(d);
+  });
+  drawChart(arr.slice(-20));
+}
+function drawChart(arr){
+  const canvas=$("#chart"),ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
+  ctx.clearRect(0,0,w,h);ctx.font="12px -apple-system";ctx.fillStyle="#777";
+  if(!arr.length){ctx.fillText("Nog geen resultaten",20,30);return}
+  const vals=arr.map(x=>x.elapsed/1000),min=Math.max(20,Math.floor(Math.min(...vals)-5)),max=Math.max(80,Math.ceil(Math.max(...vals)+5));
+  const L=42,R=12,T=14,B=28;
+  ctx.strokeStyle="#ddd";ctx.lineWidth=1;
+  [60,75,90,120].filter(v=>v>=min&&v<=max).forEach(v=>{
+    const y=T+(max-v)/(max-min)*(h-T-B);ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(w-R,y);ctx.stroke();
+    ctx.fillStyle="#888";ctx.fillText(v+"s",6,y+4);
+  });
+  ctx.strokeStyle="#111";ctx.lineWidth=3;ctx.beginPath();
+  vals.forEach((v,i)=>{
+    const x=L+(arr.length===1?0:(i/(arr.length-1))*(w-L-R));
+    const y=T+(max-v)/(max-min)*(h-T-B);
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  });ctx.stroke();
+  vals.forEach((v,i)=>{
+    const x=L+(arr.length===1?0:(i/(arr.length-1))*(w-L-R));
+    const y=T+(max-v)/(max-min)*(h-T-B);
+    ctx.fillStyle="#111";ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();
+  });
+}
+
+function setTab(name){
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+  ["play","analysis","progress"].forEach(id=>$("#"+id).classList.toggle("hidden",id!==name));
+  if(name==="progress")updateProgress();
+  if(name==="analysis"&&lastAnalysis)render(true);
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+
+for(let n=1;n<=6;n++){const b=document.createElement("button");b.textContent=n;b.onclick=()=>input(n);$("#keypad").appendChild(b)}
+$("#eraseBtn").onclick=erase;$("#restartBtn").onclick=restart;$("#checkBtn").onclick=checkFinish;
+
+$("#exportBtn").onclick=()=>{
+  const blob=new Blob([JSON.stringify(allResults(),null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="mini-sudoku-coach-resultaten.json";a.click();URL.revokeObjectURL(a.href);
+};
+$("#importBtn").onclick=()=>$("#importFile").click();
+$("#importFile").onchange=async e=>{
+  try{
+    const text=await e.target.files[0].text(),data=JSON.parse(text);
+    if(!Array.isArray(data))throw new Error();
+    saveAll(data);updateProgress();alert("Resultaten geïmporteerd.");
+  }catch{alert("Dit bestand kon niet worden geïmporteerd.");}
+};
+
+initSelect();
+loadPuzzle(dailyPuzzle().id);
+updateProgress();
+
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
+</script>
+</body>
+</html>
